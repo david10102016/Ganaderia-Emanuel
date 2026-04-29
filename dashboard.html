@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — Ganadería App</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/app.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    .chart-container { position:relative; height:260px; }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+    .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; }
+    @media(max-width:800px){ .grid-2,.grid-3{ grid-template-columns:1fr; } }
+    .alerta-item {
+      display:flex; align-items:center; gap:12px;
+      padding:12px 16px; border-radius:8px;
+      background:var(--amarillo-pal); border:1px solid #fde68a;
+      margin-bottom:8px;
+    }
+    .alerta-item-icono { font-size:20px; flex-shrink:0; }
+    .alerta-item-texto { flex:1; min-width:0; }
+    .alerta-item-texto strong { display:block; font-size:13px; color:var(--carbon); }
+    .alerta-item-texto span   { font-size:12px; color:var(--gris); }
+    .alerta-item-dias {
+      background:var(--amarillo); color:#fff;
+      font-size:11px; font-weight:700;
+      padding:3px 8px; border-radius:20px;
+      flex-shrink:0;
+    }
+    .alerta-item.urgente { background:var(--rojo-pal); border-color:#fecaca; }
+    .alerta-item.urgente .alerta-item-dias { background:var(--rojo); }
+  </style>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <div class="main-content">
+    <header class="top-header">
+      <button class="btn-menu-movil" id="btn-menu-movil">
+        <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+        </svg>
+      </button>
+      <span class="top-header-titulo" id="header-titulo">📊 Dashboard</span>
+      <div class="top-header-acciones">
+        <button class="btn-alerta" onclick="location.href='sanidad.html'" title="Alertas sanitarias">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+          </svg>
+          <span class="alerta-dot oculto" id="alerta-dot"></span>
+        </button>
+      </div>
+    </header>
+
+    <main class="pagina" id="pagina">
+      <!-- Contenido cargado por JS -->
+      <div class="loading-spinner" style="margin:80px auto;display:block;width:40px;height:40px;border:4px solid var(--crema-dk);border-top-color:var(--tierra);border-radius:50%;animation:girar 0.8s linear infinite"></div>
+    </main>
+  </div>
+</div>
+
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<div id="toast-container"></div>
+
+<script src="js/supabase.js"></script>
+<script src="js/app.js"></script>
+<script>
+// ── CHART.JS ──────────────────────────────────────────────────
+const chartScript = document.createElement('script');
+chartScript.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
+document.head.appendChild(chartScript);
+
+let usuario, fincaId;
+
+async function init() {
+  usuario = await initPagina('dashboard');
+  if (!usuario) return;
+  fincaId = usuario.finca_id;
+  inyectarNavegacion('dashboard'); // <-- Asegura el render del sidebar
+  await cargarDashboard();
+}
+
+async function cargarDashboard() {
+  // Cargar datos en paralelo
+  const [
+    { count: totalAnimales },
+    { count: animalesActivos },
+    { count: alertasSanidad },
+    { count: partidas },
+    { data: ultimosPesajes },
+    { data: alertasData },
+    { data: finanzas30 },
+    { data: proximosPartos },
+  ] = await Promise.all([
+    db.from('animales').select('*',{count:'exact',head:true}).eq('finca_id', fincaId),
+    db.from('animales').select('*',{count:'exact',head:true}).eq('finca_id', fincaId).eq('estado','activo'),
+    db.from('alertas_sanitarias').select('*',{count:'exact',head:true}).eq('finca_id', fincaId).lte('dias_restantes', 15),
+    db.from('contratos_partida').select('*',{count:'exact',head:true}).eq('finca_id', fincaId).eq('estado','activo'),
+    db.from('pesajes').select('animal:animal_id(numero_arete,nombre,raza),fecha,peso_kg').eq('finca_id', fincaId).order('created_at',{ascending:false}).limit(5),
+    db.from('alertas_sanitarias').select('*').eq('finca_id', fincaId).order('dias_restantes').limit(6),
+    db.from('finanzas').select('tipo,monto,fecha').eq('finca_id', fincaId).gte('fecha', new Date(Date.now()-30*86400000).toISOString().split('T')[0]),
+    db.from('reproduccion').select('hembra:hembra_id(numero_arete,nombre),fecha_parto_esperada').eq('finca_id', fincaId).eq('resultado','pendiente').lte('fecha_parto_esperada', new Date(Date.now()+30*86400000).toISOString().split('T')[0]).order('fecha_parto_esperada').limit(4),
+  ]);
+
+  const ingresos30  = (finanzas30||[]).filter(f=>f.tipo==='ingreso').reduce((s,f)=>s+parseFloat(f.monto),0);
+  const gastos30    = (finanzas30||[]).filter(f=>f.tipo==='gasto').reduce((s,f)=>s+parseFloat(f.monto),0);
+
+  document.getElementById('pagina').innerHTML = `
+    <!-- STATS -->
+    <div class="pagina-header">
+      <div class="pagina-titulo">
+        <h1>¡Bienvenido, ${usuario.persona?.nombre?.split(' ')[0] || 'Admin'}! 👋</h1>
+        <p>Resumen general de tu finca — ${formatFecha(fechaHoy())}</p>
+      </div>
+      <div class="pagina-acciones">
+        <a href="animales.html" class="btn btn-primario">+ Nuevo animal</a>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icono stat-icono-tierra">🐄</div>
+        <div class="stat-info">
+          <div class="stat-valor">${animalesActivos || 0}</div>
+          <div class="stat-label">Animales activos</div>
+          <div class="stat-cambio">${totalAnimales || 0} en total</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icono stat-icono-rojo">💉</div>
+        <div class="stat-info">
+          <div class="stat-valor">${alertasSanidad || 0}</div>
+          <div class="stat-label">Alertas sanitarias</div>
+          <div class="stat-cambio ${(alertasSanidad||0)>0?'negativo':'positivo'}">${(alertasSanidad||0)>0?'⚠️ Requieren atención':'✅ Todo al día'}</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icono stat-icono-pasto">🤝</div>
+        <div class="stat-info">
+          <div class="stat-valor">${partidas || 0}</div>
+          <div class="stat-label">Partidas activas</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icono stat-icono-amarillo">📈</div>
+        <div class="stat-info">
+          <div class="stat-valor">${formatMoneda(ingresos30-gastos30, usuario.finca?.moneda||'Bs').replace('Bs ','')} Bs</div>
+          <div class="stat-label">Balance 30 días</div>
+          <div class="stat-cambio positivo">↑ ${formatMoneda(ingresos30, 'Bs')} ing.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTENIDO EN GRID -->
+    <div class="grid-2">
+
+      <!-- Alertas sanitarias -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-titulo">🔔 Alertas Sanitarias</span>
+          <a href="sanidad.html" class="btn btn-sm btn-secundario">Ver todas</a>
+        </div>
+        <div class="card-body">
+          ${(alertasData||[]).length === 0
+            ? `<div class="empty-state" style="padding:30px">
+                <div class="empty-state-icono">✅</div>
+                <h3>Sin alertas pendientes</h3>
+                <p>Todos los eventos sanitarios están al día</p>
+               </div>`
+            : (alertasData||[]).map(a => {
+                const urgente = a.dias_restantes <= 5;
+                return `<div class="alerta-item ${urgente?'urgente':''}">
+                  <div class="alerta-item-icono">${a.tipo==='vacuna'?'💉':'🔬'}</div>
+                  <div class="alerta-item-texto">
+                    <strong>${a.animal_nombre||a.numero_arete||'Animal'} — ${a.producto||a.tipo}</strong>
+                    <span>${formatFecha(a.proximo_evento)}</span>
+                  </div>
+                  <div class="alerta-item-dias">${a.dias_restantes}d</div>
+                </div>`;
+              }).join('')
+          }
+        </div>
+      </div>
+
+      <!-- Próximos partos -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-titulo">🤰 Próximos Partos</span>
+          <a href="reproduccion.html" class="btn btn-sm btn-secundario">Ver todos</a>
+        </div>
+        <div class="card-body">
+          ${(proximosPartos||[]).length === 0
+            ? `<div class="empty-state" style="padding:30px">
+                <div class="empty-state-icono">🐄</div>
+                <h3>Sin partos próximos</h3>
+               </div>`
+            : (proximosPartos||[]).map(r => {
+                const diasFalta = Math.ceil((new Date(r.fecha_parto_esperada)-new Date())/(1000*86400));
+                return `<div class="alerta-item">
+                  <div class="alerta-item-icono">🍼</div>
+                  <div class="alerta-item-texto">
+                    <strong>${r.hembra?.nombre||r.hembra?.numero_arete||'—'}</strong>
+                    <span>Parto esperado: ${formatFecha(r.fecha_parto_esperada)}</span>
+                  </div>
+                  <div class="alerta-item-dias" style="background:var(--pasto)">${diasFalta}d</div>
+                </div>`;
+              }).join('')
+          }
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Últimos pesajes + accesos rápidos -->
+    <div class="grid-2 mt-2">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-titulo">⚖️ Últimos Pesajes</span>
+          <a href="pesajes.html" class="btn btn-sm btn-secundario">Ver todos</a>
+        </div>
+        <div class="tabla-wrapper" style="border-radius:0;border:none;box-shadow:none">
+          <table>
+            <thead><tr><th>Animal</th><th>Fecha</th><th>Peso</th></tr></thead>
+            <tbody>
+              ${(ultimosPesajes||[]).map(p=>`
+                <tr>
+                  <td><strong>${p.animal?.nombre||p.animal?.numero_arete||'—'}</strong><br><span style="font-size:12px;color:var(--gris)">${p.animal?.raza||''}</span></td>
+                  <td>${formatFecha(p.fecha)}</td>
+                  <td><strong>${formatPeso(p.peso_kg)}</strong></td>
+                </tr>`).join('') || '<tr><td colspan="3" class="text-center" style="padding:24px;color:var(--gris)">Sin registros</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Accesos rápidos -->
+      <div class="card">
+        <div class="card-header"><span class="card-titulo">⚡ Accesos Rápidos</span></div>
+        <div class="card-body">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            ${[
+              {href:'animales.html',    icono:'🐄', label:'Ver animales'},
+              {href:'pesajes.html',     icono:'⚖️', label:'Registrar pesaje'},
+              {href:'sanidad.html',     icono:'💉', label:'Registrar vacuna'},
+              {href:'movimientos.html', icono:'📦', label:'Nuevo movimiento'},
+              {href:'partidas.html',    icono:'🤝', label:'Ver partidas'},
+              {href:'finanzas.html',    icono:'💰', label:'Registrar gasto'},
+            ].map(a=>`
+              <a href="${a.href}" class="btn btn-secundario" style="justify-content:flex-start;font-size:13px">
+                ${a.icono} ${a.label}
+              </a>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+init();
+</script>
+</body>
+</html>

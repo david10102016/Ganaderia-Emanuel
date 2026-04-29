@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Mi Panel — Ganadería App</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/app.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body style="background:var(--crema)">
+<div style="max-width:900px;margin:0 auto;padding:24px 16px">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:28px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="width:44px;height:44px;background:var(--tierra-dk);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:24px">🐄</div>
+      <div><div style="font-family:'Playfair Display',serif;font-size:18px;font-weight:700;color:var(--tierra-dk)">Ganadería App</div><div style="font-size:11px;color:var(--gris);text-transform:uppercase;letter-spacing:0.06em">Panel del Partidario</div></div>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="cerrarSesion()">Cerrar sesión</button>
+  </div>
+  <div id="contenido"><div style="text-align:center;padding:60px;color:var(--gris)"><div class="loading-spinner" style="margin:0 auto 16px;width:36px;height:36px;border:3px solid var(--crema-dk);border-top-color:var(--tierra);border-radius:50%;animation:girar 0.8s linear infinite"></div>Cargando tu panel...</div></div>
+</div>
+<div id="toast-container"></div>
+<div id="modal-overlay" class="modal-overlay oculto"></div>
+<script src="js/supabase.js"></script>
+<script src="js/app.js"></script>
+<script>
+async function init(){
+  const usuario=await protegerPagina(['partidario']);if(!usuario)return;
+  const{data}=await db.from('panel_partidario').select('*').eq('usuario_partidario_id',usuario.id);
+  if(!data||!data.length){document.getElementById('contenido').innerHTML=`<div class="card"><div class="card-body"><div class="empty-state"><div class="empty-state-icono">🐄</div><h3>Sin contratos asignados</h3><p>El administrador aún no ha vinculado tus animales</p></div></div></div>`;return;}
+  const nombre=usuario.persona?.nombre||'Partidario';
+  const contrato=data[0];
+  const activos=data.filter(a=>a.animal_estado==='activo');
+  const vendidos=data.filter(a=>a.animal_estado==='vendido');
+  const gananciaTotal=data.reduce((s,a)=>{const g=a.ganancia_kg?parseFloat(a.ganancia_kg):0;return s+g;},0);
+  document.getElementById('contenido').innerHTML=`
+    <div style="margin-bottom:24px"><h1 style="font-family:'Playfair Display',serif;font-size:28px;font-weight:900;color:var(--tierra-dk)">Bienvenido, ${nombre.split(' ')[0]} 👋</h1>
+    <p style="color:var(--gris)">Tu participación: <strong>${contrato.porcentaje_partidario}%</strong> — Contrato ${contrato.contrato_estado==='activo'?'<span class="badge badge-verde">🟢 Activo</span>':'<span class="badge badge-gris">Cerrado</span>'}</p></div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-icono stat-icono-pasto">🐄</div><div class="stat-info"><div class="stat-valor">${activos.length}</div><div class="stat-label">Animales activos</div></div></div>
+      <div class="stat-card"><div class="stat-icono stat-icono-gris">💰</div><div class="stat-info"><div class="stat-valor">${vendidos.length}</div><div class="stat-label">Vendidos</div></div></div>
+      <div class="stat-card"><div class="stat-icono stat-icono-tierra">⚖️</div><div class="stat-info"><div class="stat-valor">${formatPeso(gananciaTotal)}</div><div class="stat-label">Ganancia total de peso</div></div></div>
+    </div>
+    <div class="card mt-2">
+      <div class="card-header"><span class="card-titulo">Mis animales</span><button class="btn btn-sm btn-secundario" onclick="exportarPDF(${JSON.stringify(data).replace(/"/g,'&quot;')})">📄 Exportar PDF</button></div>
+      <div class="tabla-wrapper" style="border:none;box-shadow:none;border-radius:0">
+        <table><thead><tr><th>Arete</th><th>Raza</th><th>Sexo</th><th>Peso Entrada</th><th>Peso Actual</th><th>Peso Venta</th><th>Ganancia</th><th>Estado</th></tr></thead>
+        <tbody>${data.map(a=>{
+          const gan=a.ganancia_kg?parseFloat(a.ganancia_kg):null;
+          return `<tr>
+            <td><strong>${a.numero_arete||'—'}</strong></td>
+            <td>${a.raza||'—'}</td>
+            <td>${a.sexo==='macho'?'♂':'♀'}</td>
+            <td>${formatPeso(a.peso_entrada_kg)}</td>
+            <td>${a.animal_estado==='vendido'?'—':formatPeso(a.peso_actual_kg)}</td>
+            <td>${a.animal_estado==='vendido'?formatPeso(a.peso_venta_kg):'—'}</td>
+            <td style="font-weight:700;color:${gan>=0?'var(--verde)':'var(--rojo)'}">${gan!==null?(gan>=0?'+':'')+formatPeso(gan):'—'}</td>
+            <td>${badgeEstado(a.animal_estado)}</td>
+          </tr>`;}).join('')}</tbody></table>
+      </div>
+    </div>`;
+}
+function exportarPDF(data){
+  const html=`${pdfHeaderHTML('MI PANEL DE PARTIDA','Estado de mis animales',{nombre:'Ganadería App'})}
+    <table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:16px">
+      <thead><tr style="background:#f5efe0">${['Arete','Raza','Sexo','Peso Entrada','Peso Actual','Peso Venta','Ganancia','Estado'].map(h=>`<th style="padding:8px 10px;text-align:left;font-size:10px;color:#6b6355;border-bottom:2px solid #4e2d0e">${h}</th>`).join('')}</tr></thead>
+      <tbody>${data.map(a=>{const gan=a.ganancia_kg?parseFloat(a.ganancia_kg):null;return`<tr style="border-bottom:1px solid #f0ede8">
+        <td style="padding:6px 10px;font-weight:700">${a.numero_arete||'—'}</td>
+        <td style="padding:6px 10px">${a.raza||'—'}</td>
+        <td style="padding:6px 10px">${a.sexo==='macho'?'♂':'♀'}</td>
+        <td style="padding:6px 10px">${formatPeso(a.peso_entrada_kg)}</td>
+        <td style="padding:6px 10px">${a.animal_estado==='vendido'?'—':formatPeso(a.peso_actual_kg)}</td>
+        <td style="padding:6px 10px">${a.animal_estado==='vendido'?formatPeso(a.peso_venta_kg):'—'}</td>
+        <td style="padding:6px 10px;font-weight:700;color:${gan>=0?'#2e7d4f':'#c0392b'}">${gan!==null?(gan>=0?'+':'')+formatPeso(gan):'—'}</td>
+        <td style="padding:6px 10px;text-transform:capitalize">${a.animal_estado}</td>
+      </tr>`}).join('')}</tbody>
+    </table><div class="pdf-footer"><span>Ganadería App</span><span>${formatFecha(fechaHoy())}</span></div>`;
+  abrirModalPDF('Mi Panel de Partida',html);
+}
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>

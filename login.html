@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ingresar — Ganadería App</title>
+
+  <!-- Supabase CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ── Variables ─────────────────────────────────────────── */
+    :root {
+      --tierra:     #7C4A1E;
+      --tierra-dk:  #4E2D0E;
+      --tierra-lt:  #C17D4A;
+      --pasto:      #3A5C2E;
+      --pasto-lt:   #5A8A4A;
+      --crema:      #F5EFE0;
+      --crema-dk:   #E8DCC8;
+      --hueso:      #FAF6EE;
+      --carbon:     #1E1A14;
+      --gris:       #6B6355;
+      --gris-lt:    #B5AFA4;
+      --rojo:       #C0392B;
+      --verde-ok:   #2E7D4F;
+      --sombra:     0 4px 24px rgba(78,45,14,0.13);
+      --sombra-lg:  0 12px 48px rgba(78,45,14,0.18);
+      --radio:      14px;
+      --radio-sm:   8px;
+    }
+
+    /* ── Reset ─────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--crema);
+      color: var(--carbon);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* ── Panel izquierdo (decorativo) ──────────────────────── */
+    .panel-lado {
+      display: none;
+      width: 480px;
+      min-height: 100vh;
+      background: var(--tierra-dk);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    @media (min-width: 900px) { .panel-lado { display: flex; flex-direction: column; } }
+
+    /* Textura fondo */
+    .panel-lado::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse at 20% 20%, rgba(193,125,74,0.35) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 80%, rgba(58,92,46,0.4) 0%, transparent 55%),
+        url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23c17d4a' fill-opacity='0.07'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .panel-lado-inner {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 48px 44px;
+      height: 100%;
+    }
+
+    .logo-marca {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-icono {
+      width: 52px; height: 52px;
+      background: rgba(245,239,224,0.12);
+      border: 1.5px solid rgba(245,239,224,0.25);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px;
+    }
+
+    .logo-texto {
+      font-family: 'Playfair Display', serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--crema);
+      line-height: 1.1;
+    }
+
+    .logo-sub {
+      font-size: 12px;
+      color: rgba(245,239,224,0.55);
+      font-weight: 400;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Ilustración central */
+    .panel-ilustracion {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 0;
+    }
+
+    .panel-ilustracion svg {
+      width: 100%;
+      max-width: 320px;
+      opacity: 0.92;
+      filter: drop-shadow(0 8px 32px rgba(0,0,0,0.3));
+    }
+
+    /* Cita */
+    .panel-cita {
+      border-left: 3px solid var(--tierra-lt);
+      padding-left: 20px;
+    }
+
+    .panel-cita p {
+      font-size: 15px;
+      color: rgba(245,239,224,0.8);
+      font-style: italic;
+      line-height: 1.6;
+    }
+
+    .panel-cita span {
+      display: block;
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--tierra-lt);
+      font-style: normal;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* ── Panel derecho (formulario) ────────────────────────── */
+    .panel-form {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px;
+      min-height: 100vh;
+      background: var(--hueso);
+      position: relative;
+    }
+
+    /* Patrón sutil de fondo */
+    .panel-form::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%237c4a1e' fill-opacity='0.03'%3E%3Cpath d='M40 0L0 40L40 80L80 40z'/%3E%3C/g%3E%3C/svg%3E");
+      pointer-events: none;
+    }
+
+    .form-contenedor {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 420px;
+      animation: aparecer 0.5s ease both;
+    }
+
+    @keyframes aparecer {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Logo en móvil */
+    .logo-movil {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 36px;
+      justify-content: center;
+    }
+
+    @media (min-width: 900px) { .logo-movil { display: none; } }
+
+    .logo-movil-icono {
+      width: 44px; height: 44px;
+      background: var(--tierra-dk);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+    }
+
+    .logo-movil-texto {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--tierra-dk);
+    }
+
+    /* Encabezado del form */
+    .form-titulo {
+      font-family: 'Playfair Display', serif;
+      font-size: 32px;
+      font-weight: 900;
+      color: var(--tierra-dk);
+      margin-bottom: 6px;
+      line-height: 1.1;
+    }
+
+    .form-subtitulo {
+      font-size: 14px;
+      color: var(--gris);
+      margin-bottom: 32px;
+      line-height: 1.5;
+    }
+
+    /* Tarjeta del formulario */
+    .form-card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 36px 32px;
+      box-shadow: var(--sombra-lg);
+      border: 1px solid var(--crema-dk);
+    }
+
+    @media (max-width: 480px) {
+      .form-card { padding: 28px 22px; border-radius: 16px; }
+    }
+
+    /* Grupos de campos */
+    .campo-grupo {
+      margin-bottom: 20px;
+    }
+
+    .campo-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gris);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .campo-wrapper {
+      position: relative;
+    }
+
+    .campo-icono {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--gris-lt);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .campo-input {
+      width: 100%;
+      padding: 13px 14px 13px 44px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      color: var(--carbon);
+      background: var(--hueso);
+      border: 1.5px solid var(--crema-dk);
+      border-radius: var(--radio-sm);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+
+    .campo-input:focus {
+      border-color: var(--tierra);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(124,74,30,0.1);
+    }
+
+    .campo-input::placeholder { color: var(--gris-lt); }
+
+    /* Input de contraseña con botón */
+    .campo-pass-btn {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--gris-lt);
+      padding: 4px;
+      display: flex;
+      border-radius: 4px;
+      transition: color 0.2s;
+    }
+
+    .campo-pass-btn:hover { color: var(--tierra); }
+
+    /* Link olvide contraseña */
+    .link-olvide {
+      display: block;
+      text-align: right;
+      font-size: 13px;
+      color: var(--tierra);
+      text-decoration: none;
+      margin-top: -12px;
+      margin-bottom: 24px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: color 0.2s;
+    }
+
+    .link-olvide:hover { color: var(--tierra-dk); text-decoration: underline; }
+
+    /* Botón principal */
+    .btn-primario {
+      width: 100%;
+      padding: 15px 24px;
+      background: var(--tierra-dk);
+      color: var(--crema);
+      border: none;
+      border-radius: var(--radio-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+      box-shadow: 0 4px 14px rgba(78,45,14,0.3);
+      letter-spacing: 0.02em;
+    }
+
+    .btn-primario:hover:not(:disabled) {
+      background: var(--tierra);
+      box-shadow: 0 6px 20px rgba(78,45,14,0.35);
+      transform: translateY(-1px);
+    }
+
+    .btn-primario:active:not(:disabled) { transform: translateY(0); }
+
+    .btn-primario:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    /* Spinner dentro del botón */
+    .btn-spinner {
+      width: 17px; height: 17px;
+      border: 2px solid rgba(245,239,224,0.4);
+      border-top-color: var(--crema);
+      border-radius: 50%;
+      animation: girar 0.7s linear infinite;
+    }
+
+    @keyframes girar { to { transform: rotate(360deg); } }
+
+    /* Mensajes de error y éxito */
+    .mensaje {
+      padding: 13px 16px;
+      border-radius: var(--radio-sm);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.4;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .mensaje-error {
+      background: #FEF2F2;
+      color: var(--rojo);
+      border: 1px solid #FECACA;
+    }
+
+    .mensaje-exito {
+      background: #F0FDF4;
+      color: var(--verde-ok);
+      border: 1px solid #BBF7D0;
+    }
+
+    .mensaje-icono { flex-shrink: 0; margin-top: 1px; }
+
+    /* Panel recuperar contraseña */
+    #panel-reset .form-titulo { font-size: 26px; }
+
+    .btn-volver {
+      background: none;
+      border: none;
+      color: var(--tierra);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0;
+      margin-bottom: 24px;
+      transition: color 0.2s;
+    }
+
+    .btn-volver:hover { color: var(--tierra-dk); }
+
+    /* Animación de sacudida en error */
+    @keyframes sacudir {
+      0%, 100% { transform: translateX(0); }
+      20%       { transform: translateX(-8px); }
+      40%       { transform: translateX(8px); }
+      60%       { transform: translateX(-5px); }
+      80%       { transform: translateX(5px); }
+    }
+
+    .sacudir { animation: sacudir 0.4s ease; }
+
+    /* Utilidad oculto */
+    .oculto { display: none !important; }
+
+    /* Footer del form */
+    .form-footer {
+      margin-top: 24px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--gris-lt);
+      line-height: 1.6;
+    }
+
+    /* Divisor visual */
+    .divisor {
+      height: 1px;
+      background: var(--crema-dk);
+      margin: 24px 0;
+    }
+
+    /* Info de versión */
+    .version-tag {
+      display: inline-block;
+      padding: 3px 8px;
+      background: var(--crema);
+      border: 1px solid var(--crema-dk);
+      border-radius: 20px;
+      font-size: 11px;
+      color: var(--gris-lt);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- Panel izquierdo — solo desktop                        -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <aside class="panel-lado">
+    <div class="panel-lado-inner">
+
+      <!-- Logo -->
+      <div class="logo-marca">
+        <div class="logo-icono">🐄</div>
+        <div>
+          <div class="logo-texto">Ganadería App</div>
+          <div class="logo-sub">Sistema de Gestión</div>
+        </div>
+      </div>
+
+      <!-- Ilustración SVG (vaca + campo) -->
+      <div class="panel-ilustracion">
+        <svg viewBox="0 0 340 320" xmlns="http://www.w3.org/2000/svg">
+          <!-- Cielo degradado -->
+          <defs>
+            <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#1a3a1a" stop-opacity="0.7"/>
+              <stop offset="100%" stop-color="#4e2d0e" stop-opacity="0.3"/>
+            </linearGradient>
+            <linearGradient id="tierra" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3a5c2e"/>
+              <stop offset="100%" stop-color="#2a4a1e"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Fondo campo -->
+          <rect width="340" height="320" fill="url(#cielo)" rx="16"/>
+
+          <!-- Sol -->
+          <circle cx="270" cy="60" r="30" fill="#c17d4a" opacity="0.5"/>
+          <circle cx="270" cy="60" r="20" fill="#e8a060" opacity="0.7"/>
+
+          <!-- Montañas lejanas -->
+          <polygon points="0,200 60,140 120,180 180,120 240,160 300,130 340,155 340,220 0,220" fill="#2a4a1e" opacity="0.6"/>
+
+          <!-- Pradera -->
+          <rect x="0" y="200" width="340" height="120" fill="url(#tierra)" rx="0"/>
+
+          <!-- Árboles -->
+          <rect x="28" y="165" width="8" height="40" fill="#4e2d0e" opacity="0.8"/>
+          <ellipse cx="32" cy="155" rx="18" ry="22" fill="#3a5c2e" opacity="0.9"/>
+          <rect x="295" y="170" width="7" height="35" fill="#4e2d0e" opacity="0.8"/>
+          <ellipse cx="298" cy="160" rx="15" ry="18" fill="#3a5c2e" opacity="0.9"/>
+
+          <!-- Cuerpo de la vaca -->
+          <ellipse cx="170" cy="235" rx="62" ry="38" fill="#FAF6EE"/>
+          <!-- Manchas -->
+          <ellipse cx="148" cy="225" rx="18" ry="14" fill="#4E2D0E" opacity="0.7"/>
+          <ellipse cx="188" cy="242" rx="14" ry="10" fill="#4E2D0E" opacity="0.6"/>
+          <!-- Cabeza -->
+          <ellipse cx="232" cy="222" rx="26" ry="22" fill="#FAF6EE"/>
+          <!-- Oreja -->
+          <ellipse cx="252" cy="207" rx="9" ry="6" fill="#FAF6EE" transform="rotate(-25 252 207)"/>
+          <ellipse cx="252" cy="207" rx="5" ry="3" fill="#f0c0a0" transform="rotate(-25 252 207)"/>
+          <!-- Ojo -->
+          <circle cx="240" cy="218" r="5" fill="#1E1A14"/>
+          <circle cx="241" cy="217" r="1.5" fill="#fff"/>
+          <!-- Hocico -->
+          <ellipse cx="253" cy="230" rx="11" ry="8" fill="#f0c0a0"/>
+          <circle cx="249" cy="230" r="2" fill="#4E2D0E" opacity="0.5"/>
+          <circle cx="257" cy="230" r="2" fill="#4E2D0E" opacity="0.5"/>
+          <!-- Cuernos -->
+          <path d="M245 203 Q252 190 260 195" stroke="#c17d4a" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M238 202 Q230 188 222 194" stroke="#c17d4a" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <!-- Cola -->
+          <path d="M108 230 Q90 220 88 240 Q92 250 100 245" stroke="#e8dcc8" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <ellipse cx="93" cy="247" rx="7" ry="5" fill="#e8dcc8"/>
+          <!-- Patas -->
+          <rect x="135" y="265" width="14" height="28" rx="5" fill="#E8DCC8"/>
+          <rect x="155" y="267" width="14" height="26" rx="5" fill="#E8DCC8"/>
+          <rect x="178" y="267" width="14" height="26" rx="5" fill="#E8DCC8"/>
+          <rect x="198" y="265" width="14" height="28" rx="5" fill="#E8DCC8"/>
+          <!-- Ubre -->
+          <ellipse cx="168" cy="267" rx="18" ry="8" fill="#f0c0a0"/>
+          <!-- Arete -->
+          <circle cx="258" cy="215" r="4" fill="#c17d4a" stroke="#fff" stroke-width="1.5"/>
+          <!-- Número arete -->
+          <text x="272" y="210" font-size="9" fill="#c17d4a" font-family="sans-serif" font-weight="bold">LOS-001</text>
+
+          <!-- Pasto -->
+          <g opacity="0.7">
+            <path d="M60 200 Q63 190 66 200" stroke="#5a8a4a" stroke-width="2" fill="none"/>
+            <path d="M75 198 Q78 186 81 198" stroke="#5a8a4a" stroke-width="2" fill="none"/>
+            <path d="M90 200 Q92 192 94 200" stroke="#3a5c2e" stroke-width="2" fill="none"/>
+            <path d="M250 198 Q253 188 256 198" stroke="#5a8a4a" stroke-width="2" fill="none"/>
+            <path d="M265 200 Q268 190 271 200" stroke="#3a5c2e" stroke-width="2" fill="none"/>
+            <path d="M100 292 Q103 282 106 292" stroke="#5a8a4a" stroke-width="2" fill="none"/>
+            <path d="M230 288 Q233 278 236 288" stroke="#5a8a4a" stroke-width="2" fill="none"/>
+          </g>
+
+          <!-- Cerca -->
+          <line x1="0" y1="200" x2="340" y2="200" stroke="#7c4a1e" stroke-width="2" opacity="0.5"/>
+          <rect x="55" y="195" width="5" height="20" fill="#7c4a1e" opacity="0.6" rx="2"/>
+          <rect x="155" y="195" width="5" height="20" fill="#7c4a1e" opacity="0.6" rx="2"/>
+          <rect x="255" y="195" width="5" height="20" fill="#7c4a1e" opacity="0.6" rx="2"/>
+        </svg>
+      </div>
+
+      <!-- Cita -->
+      <div class="panel-cita">
+        <p>"El campo bien gestionado es el negocio más noble y seguro que existe."</p>
+        <span>— Sabiduría ganadera</span>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- ══════════════════════════════════════════════════════ -->
+  <!-- Panel derecho — formulario                            -->
+  <!-- ══════════════════════════════════════════════════════ -->
+  <main class="panel-form">
+    <div class="form-contenedor">
+
+      <!-- Logo solo en móvil -->
+      <div class="logo-movil">
+        <div class="logo-movil-icono">🐄</div>
+        <div class="logo-movil-texto">Ganadería App</div>
+      </div>
+
+      <!-- ══ PANEL LOGIN ══════════════════════════════════════ -->
+      <div id="panel-login">
+        <h1 class="form-titulo">Bienvenido</h1>
+        <p class="form-subtitulo">Ingresa con tu cuenta para continuar al sistema.</p>
+
+        <div class="form-card">
+
+          <!-- Mensaje error -->
+          <div id="mensaje-error" class="mensaje mensaje-error oculto">
+            <span class="mensaje-icono">
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </span>
+            <span id="mensaje-error-texto"></span>
+          </div>
+
+          <!-- Mensaje éxito -->
+          <div id="mensaje-exito" class="mensaje mensaje-exito oculto">
+            <span class="mensaje-icono">
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </span>
+            <span id="mensaje-exito-texto"></span>
+          </div>
+
+          <form id="form-login" novalidate autocomplete="off">
+
+            <!-- Email -->
+            <div class="campo-grupo">
+              <label class="campo-label" for="input-email">Correo electrónico</label>
+              <div class="campo-wrapper">
+                <span class="campo-icono">
+                  <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/>
+                  </svg>
+                </span>
+                <input
+                  id="input-email"
+                  class="campo-input"
+                  type="email"
+                  placeholder="tucorreo@ejemplo.com"
+                  autocomplete="email"
+                  required
+                />
+              </div>
+            </div>
+
+            <!-- Contraseña -->
+            <div class="campo-grupo">
+              <label class="campo-label" for="input-password">Contraseña</label>
+              <div class="campo-wrapper">
+                <span class="campo-icono">
+                  <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                  </svg>
+                </span>
+                <input
+                  id="input-password"
+                  class="campo-input"
+                  type="password"
+                  placeholder="••••••••"
+                  autocomplete="current-password"
+                  required
+                />
+                <button type="button" id="btn-toggle-pass" class="campo-pass-btn" title="Mostrar/ocultar contraseña">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- ¿Olvidé mi contraseña? -->
+            <span id="btn-olvide" class="link-olvide">¿Olvidaste tu contraseña?</span>
+
+            <!-- Botón -->
+            <button type="submit" id="btn-login" class="btn-primario">
+              <span class="btn-spinner oculto"></span>
+              <span class="btn-texto">Ingresar al sistema</span>
+            </button>
+
+          </form>
+
+          <div class="divisor"></div>
+          <div class="form-footer">
+            ¿Eres nuevo? Solicita acceso al administrador del rancho.<br/>
+            <span class="version-tag">v1.0</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ══ PANEL RECUPERAR CONTRASEÑA ══════════════════════ -->
+      <div id="panel-reset" class="oculto">
+        <h1 class="form-titulo">Recuperar contraseña</h1>
+        <p class="form-subtitulo">Te enviaremos un enlace a tu correo para restablecer tu contraseña.</p>
+
+        <div class="form-card">
+
+          <button id="btn-volver-login" class="btn-volver">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+            </svg>
+            Volver al inicio de sesión
+          </button>
+
+          <!-- Mensaje error/exito (reutilizados) -->
+          <div id="mensaje-error" class="mensaje mensaje-error oculto">
+            <span class="mensaje-icono">
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </span>
+            <span></span>
+          </div>
+
+          <div id="mensaje-exito" class="mensaje mensaje-exito oculto">
+            <span class="mensaje-icono">
+              <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </span>
+            <span></span>
+          </div>
+
+          <form id="form-reset" novalidate>
+
+            <div class="campo-grupo">
+              <label class="campo-label" for="input-reset-email">Correo electrónico</label>
+              <div class="campo-wrapper">
+                <span class="campo-icono">
+                  <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/>
+                  </svg>
+                </span>
+                <input
+                  id="input-reset-email"
+                  class="campo-input"
+                  type="email"
+                  placeholder="tucorreo@ejemplo.com"
+                  autocomplete="email"
+                  required
+                />
+              </div>
+            </div>
+
+            <button type="submit" id="btn-reset" class="btn-primario">
+              <span class="btn-spinner oculto"></span>
+              <span class="btn-texto">Enviar enlace de recuperación</span>
+            </button>
+
+          </form>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Scripts -->
+  <script src="js/supabase.js"></script>
+  <script src="js/auth.js"></script>
+
+  <!-- Parche: los IDs de mensajes están duplicados en el HTML (login + reset).
+       auth.js usa document.getElementById que toma el primero.
+       Para reset se muestran en los mismos elementos, lo que funciona
+       porque el panel de login está oculto al abrir reset. -->
+  <script>
+    // Redirigir mensajes del panel reset a los mismos elementos
+    document.addEventListener('DOMContentLoaded', () => {
+      const errores  = document.querySelectorAll('.mensaje-error');
+      const exitos   = document.querySelectorAll('.mensaje-exito');
+
+      // Si hay más de uno, sincronizarlos
+      if (errores.length > 1) {
+        errores[1].id = 'mensaje-error-reset';
+        errores[1].querySelector('span:last-child').id = 'msg-error-reset-texto';
+      }
+      if (exitos.length > 1) {
+        exitos[1].id = 'mensaje-exito-reset';
+        exitos[1].querySelector('span:last-child').id = 'msg-exito-reset-texto';
+      }
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Animales — Ganadería App</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/app.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="main-content">
+    <header class="top-header">
+      <button class="btn-menu-movil" id="btn-menu-movil">
+        <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <span class="top-header-titulo" id="header-titulo">🐄 Animales</span>
+      <div class="top-header-acciones">
+        <button class="btn-alerta" onclick="location.href='sanidad.html'">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <span class="alerta-dot oculto" id="alerta-dot"></span>
+        </button>
+      </div>
+    </header>
+    <main class="pagina">
+      <div class="pagina-header">
+        <div class="pagina-titulo">
+          <h1>Animales</h1>
+          <p>Gestión del inventario ganadero</p>
+        </div>
+        <div class="pagina-acciones">
+          <button class="btn btn-secundario" onclick="exportarInventarioPDF()">📄 Exportar PDF</button>
+          <button class="btn btn-primario" id="btn-nuevo" onclick="abrirModal()">+ Nuevo animal</button>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <div class="filtros-bar">
+        <div class="input-busqueda">
+          <span class="input-busqueda-icono">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </span>
+          <input type="text" id="buscar" placeholder="Buscar por arete, nombre, raza..." oninput="filtrar()"/>
+        </div>
+        <select class="filtro-select" id="filtro-sexo" onchange="filtrar()">
+          <option value="">Todos los sexos</option>
+          <option value="macho">♂ Machos</option>
+          <option value="hembra">♀ Hembras</option>
+        </select>
+        <select class="filtro-select" id="filtro-estado" onchange="filtrar()">
+          <option value="activo">Activos</option>
+          <option value="">Todos</option>
+          <option value="vendido">Vendidos</option>
+          <option value="muerto">Muertos</option>
+        </select>
+        <select class="filtro-select" id="filtro-potrero" onchange="filtrar()">
+          <option value="">Todos los potreros</option>
+        </select>
+      </div>
+
+      <!-- Tabla -->
+      <div class="tabla-wrapper">
+        <table id="tabla-animales">
+          <thead>
+            <tr>
+              <th>Arete</th><th>Nombre</th><th>Sexo</th><th>Raza</th>
+              <th>Potrero</th><th>Peso entrada</th><th>Peso actual</th><th>Estado</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody-animales">
+            <tr><td colspan="9" class="text-center" style="padding:40px;color:var(--gris)">
+              <div class="loading-spinner" style="margin:0 auto;width:32px;height:32px;border:3px solid var(--crema-dk);border-top-color:var(--tierra);border-radius:50%;animation:girar 0.8s linear infinite"></div>
+            </td></tr>
+          </tbody>
+        </table>
+        <div class="paginacion" id="paginacion"></div>
+      </div>
+    </main>
+  </div>
+</div>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<div id="toast-container"></div>
+
+<!-- Modal Agregar/Editar -->
+<div id="modal-overlay" class="modal-overlay oculto">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <span class="modal-titulo" id="modal-titulo">Nuevo Animal</span>
+      <button class="btn-cerrar-modal" onclick="cerrarModal()">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <form id="form-animal" onsubmit="guardarAnimal(event)">
+        <div class="form-grid">
+          <div class="campo-grupo">
+            <label class="campo-label">Número de arete</label>
+            <input class="campo-input" id="f-arete" placeholder="Ej: LOS-025" required/>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Nombre (opcional)</label>
+            <input class="campo-input" id="f-nombre" placeholder="Ej: Negra, Lucero..."/>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Sexo *</label>
+            <select class="campo-select" id="f-sexo" required>
+              <option value="">Seleccionar...</option>
+              <option value="hembra">♀ Hembra</option>
+              <option value="macho">♂ Macho</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Raza</label>
+            <select class="campo-select" id="f-raza">
+              <option value="">Seleccionar...</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Color</label>
+            <input class="campo-input" id="f-color" placeholder="Ej: Negro, Blanco..."/>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Fecha nacimiento</label>
+            <input class="campo-input" type="date" id="f-fecha-nac"/>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Origen *</label>
+            <select class="campo-select" id="f-origen" required>
+              <option value="">Seleccionar...</option>
+              <option value="nacido">Nacido en finca</option>
+              <option value="comprado">Comprado</option>
+              <option value="partida">A la partida</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Potrero</label>
+            <select class="campo-select" id="f-potrero">
+              <option value="">Sin asignar</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Peso de entrada (kg)</label>
+            <input class="campo-input" type="number" step="0.1" id="f-peso-entrada" placeholder="Ej: 280"/>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Fecha de entrada</label>
+            <input class="campo-input" type="date" id="f-fecha-entrada"/>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Madre (arete)</label>
+            <select class="campo-select" id="f-madre">
+              <option value="">Sin registro</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Padre (arete)</label>
+            <select class="campo-select" id="f-padre">
+              <option value="">Sin registro</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Contrato de partida</label>
+            <select class="campo-select" id="f-contrato">
+              <option value="">Sin partida (animal propio)</option>
+            </select>
+          </div>
+          <div class="campo-grupo">
+            <label class="campo-label">Estado</label>
+            <select class="campo-select" id="f-estado">
+              <option value="activo">Activo</option>
+              <option value="vendido">Vendido</option>
+              <option value="muerto">Muerto</option>
+              <option value="baja">Baja</option>
+            </select>
+          </div>
+          <div class="campo-grupo form-grid-full">
+            <label class="campo-label">Notas</label>
+            <textarea class="campo-textarea" id="f-notas" placeholder="Observaciones sobre el animal..."></textarea>
+          </div>
+        </div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn btn-primario" onclick="document.getElementById('form-animal').requestSubmit()">
+        <span id="btn-guardar-spinner" class="btn-spinner oculto"></span>
+        <span id="btn-guardar-texto">Guardar animal</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="js/supabase.js"></script>
+<script src="js/app.js"></script>
+<script>
+let usuario, fincaId;
+let todosAnimales = [], animalesFiltrados = [];
+let editandoId = null;
+let pagina = 1; const porPagina = 20;
+
+async function init() {
+  usuario = await initPagina('animales');
+  if (!usuario) return;
+  fincaId = usuario.finca_id;
+  await Promise.all([cargarSelectores(), cargarAnimales()]);
+}
+
+async function cargarSelectores() {
+  const [{ data: potreros }, { data: razas }, { data: contratos }, { data: animalesHembras }, { data: animalesMachos }] = await Promise.all([
+    db.from('potreros').select('id,nombre').eq('finca_id', fincaId).order('nombre'),
+    db.from('catalogos').select('valor').eq('finca_id', fincaId).eq('tipo','raza').order('valor'),
+    db.from('contratos_partida').select('id,partidario:partidario_id(nombre),porcentaje_propietario').eq('finca_id', fincaId).eq('estado','activo'),
+    db.from('animales').select('id,numero_arete,nombre').eq('finca_id', fincaId).eq('sexo','hembra').eq('estado','activo').order('numero_arete'),
+    db.from('animales').select('id,numero_arete,nombre').eq('finca_id', fincaId).eq('sexo','macho').eq('estado','activo').order('numero_arete'),
+  ]);
+
+  const selPotrero  = document.getElementById('f-potrero');
+  const selPotreroF = document.getElementById('filtro-potrero');
+  const selRaza     = document.getElementById('f-raza');
+  const selContrato = document.getElementById('f-contrato');
+  const selMadre    = document.getElementById('f-madre');
+  const selPadre    = document.getElementById('f-padre');
+
+  (potreros||[]).forEach(p => {
+    selPotrero.innerHTML  += `<option value="${p.id}">${p.nombre}</option>`;
+    selPotreroF.innerHTML += `<option value="${p.id}">${p.nombre}</option>`;
+  });
+  (razas||[]).forEach(r => selRaza.innerHTML += `<option value="${r.valor}">${r.valor}</option>`);
+  (contratos||[]).forEach(c => selContrato.innerHTML += `<option value="${c.id}">Partida — ${c.partidario?.nombre||'?'} (${c.porcentaje_propietario}%)</option>`);
+  (animalesHembras||[]).forEach(a => selMadre.innerHTML += `<option value="${a.id}">${a.numero_arete} ${a.nombre?`— ${a.nombre}`:''}</option>`);
+  (animalesMachos||[]).forEach(a => selPadre.innerHTML  += `<option value="${a.id}">${a.numero_arete} ${a.nombre?`— ${a.nombre}`:''}</option>`);
+}
+
+async function cargarAnimales() {
+  const { data, error } = await db
+    .from('animales_con_peso')
+    .select('*')
+    .eq('finca_id', fincaId)
+    .order('numero_arete');
+
+  if (error) { toast('Error cargando animales: '+error.message,'error'); return; }
+  todosAnimales = data || [];
+  animalesFiltrados = [...todosAnimales];
+  renderTabla();
+}
+
+function filtrar() {
+  const txt     = document.getElementById('buscar').value.toLowerCase();
+  const sexo    = document.getElementById('filtro-sexo').value;
+  const estado  = document.getElementById('filtro-estado').value;
+  const potrero = document.getElementById('filtro-potrero').value;
+
+  animalesFiltrados = todosAnimales.filter(a => {
+    const matchTxt  = !txt || (a.numero_arete||'').toLowerCase().includes(txt) || (a.nombre||'').toLowerCase().includes(txt) || (a.raza||'').toLowerCase().includes(txt);
+    const matchSexo = !sexo    || a.sexo === sexo;
+    const matchEst  = !estado  || a.estado === estado;
+    const matchPot  = !potrero || a.potrero_id === potrero;
+    return matchTxt && matchSexo && matchEst && matchPot;
+  });
+  pagina = 1;
+  renderTabla();
+}
+
+function renderTabla() {
+  const inicio = (pagina-1)*porPagina;
+  const slice  = animalesFiltrados.slice(inicio, inicio+porPagina);
+  const tbody  = document.getElementById('tbody-animales');
+
+  if (slice.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-state-icono">🐄</div><h3>Sin resultados</h3><p>No hay animales que coincidan con los filtros</p></div></td></tr>`;
+    document.getElementById('paginacion').innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = slice.map(a => `
+    <tr>
+      <td><strong>${a.numero_arete||'—'}</strong></td>
+      <td>${a.nombre||'<span style="color:var(--gris-lt)">Sin nombre</span>'}</td>
+      <td>${badgeSexo(a.sexo)}</td>
+      <td>${a.raza||'—'}</td>
+      <td>${a.potrero_nombre||'<span style="color:var(--gris-lt)">Sin potrero</span>'}</td>
+      <td>${formatPeso(a.peso_entrada_kg)}</td>
+      <td>${a.estado==='vendido' ? formatPeso(a.peso_venta_kg) : formatPeso(a.peso_actual_kg)}</td>
+      <td>${badgeEstado(a.estado)}</td>
+      <td>
+        <div class="td-acciones">
+          <button class="btn btn-sm btn-secundario btn-icon" title="Ficha PDF" onclick="fichaPDF('${a.id}')">${iconoPDF()}</button>
+          <button class="btn btn-sm btn-secundario btn-icon" title="Editar" onclick="editarAnimal('${a.id}')">${iconoEditar()}</button>
+          <button class="btn btn-sm btn-peligro btn-icon"  title="Eliminar" onclick="eliminarAnimal('${a.id}','${(a.numero_arete||'').replace(/'/g,"\\'")}')"> ${iconoEliminar()}</button>
+        </div>
+      </td>
+    </tr>`).join('');
+
+  // Paginación
+  const total = animalesFiltrados.length;
+  const paginas = Math.ceil(total/porPagina);
+  let pag = `<div class="paginacion-info">${total} animales — página ${pagina} de ${paginas}</div><div class="paginacion-btns">`;
+  pag += `<button class="btn-pag" onclick="irPagina(${pagina-1})" ${pagina<=1?'disabled':''}>‹</button>`;
+  for(let i=Math.max(1,pagina-1);i<=Math.min(paginas,pagina+1);i++){
+    pag += `<button class="btn-pag ${i===pagina?'activo':''}" onclick="irPagina(${i})">${i}</button>`;
+  }
+  pag += `<button class="btn-pag" onclick="irPagina(${pagina+1})" ${pagina>=paginas?'disabled':''}>›</button></div>`;
+  document.getElementById('paginacion').innerHTML = pag;
+}
+
+function irPagina(n) { pagina = n; renderTabla(); }
+
+// ── MODAL CRUD ────────────────────────────────────────────────
+
+function abrirModal(animal) {
+  editandoId = animal ? animal.id : null;
+  document.getElementById('modal-titulo').textContent = animal ? 'Editar Animal' : 'Nuevo Animal';
+  document.getElementById('f-arete').value         = animal?.numero_arete || '';
+  document.getElementById('f-nombre').value        = animal?.nombre || '';
+  document.getElementById('f-sexo').value          = animal?.sexo || '';
+  document.getElementById('f-raza').value          = animal?.raza || '';
+  document.getElementById('f-color').value         = animal?.color || '';
+  document.getElementById('f-fecha-nac').value     = animal?.fecha_nacimiento || '';
+  document.getElementById('f-origen').value        = animal?.origen || '';
+  document.getElementById('f-potrero').value       = animal?.potrero_id || '';
+  document.getElementById('f-peso-entrada').value  = animal?.peso_entrada_kg || '';
+  document.getElementById('f-fecha-entrada').value = animal?.fecha_entrada || fechaHoy();
+  document.getElementById('f-madre').value         = animal?.madre_id || '';
+  document.getElementById('f-padre').value         = animal?.padre_id || '';
+  document.getElementById('f-contrato').value      = animal?.contrato_partida_id || '';
+  document.getElementById('f-estado').value        = animal?.estado || 'activo';
+  document.getElementById('f-notas').value         = animal?.notas || '';
+  document.getElementById('modal-overlay').classList.remove('oculto');
+}
+
+function cerrarModal() { document.getElementById('modal-overlay').classList.add('oculto'); editandoId = null; }
+
+async function guardarAnimal(e) {
+  e.preventDefault();
+  const spinner = document.getElementById('btn-guardar-spinner');
+  const texto   = document.getElementById('btn-guardar-texto');
+  spinner.classList.remove('oculto'); texto.textContent = 'Guardando...';
+
+  const datos = {
+    finca_id: fincaId,
+    numero_arete:        document.getElementById('f-arete').value.trim() || null,
+    nombre:              document.getElementById('f-nombre').value.trim() || null,
+    sexo:                document.getElementById('f-sexo').value,
+    raza:                document.getElementById('f-raza').value || null,
+    color:               document.getElementById('f-color').value || null,
+    fecha_nacimiento:    document.getElementById('f-fecha-nac').value || null,
+    origen:              document.getElementById('f-origen').value || null,
+    potrero_id:          document.getElementById('f-potrero').value || null,
+    peso_entrada_kg:     parseFloat(document.getElementById('f-peso-entrada').value) || null,
+    fecha_entrada:       document.getElementById('f-fecha-entrada').value || null,
+    madre_id:            document.getElementById('f-madre').value || null,
+    padre_id:            document.getElementById('f-padre').value || null,
+    contrato_partida_id: document.getElementById('f-contrato').value || null,
+    estado:              document.getElementById('f-estado').value,
+    notas:               document.getElementById('f-notas').value || null,
+  };
+
+  let error;
+  if (editandoId) {
+    ({ error } = await db.from('animales').update(datos).eq('id', editandoId));
+  } else {
+    ({ error } = await db.from('animales').insert([datos]));
+  }
+
+  spinner.classList.add('oculto'); texto.textContent = 'Guardar animal';
+
+  if (error) { toast(error.message, 'error'); return; }
+  toast(editandoId ? 'Animal actualizado ✅' : 'Animal registrado ✅', 'exito');
+  cerrarModal();
+  await cargarAnimales();
+}
+
+async function editarAnimal(id) {
+  const animal = todosAnimales.find(a => a.id === id);
+  if (animal) abrirModal(animal);
+}
+
+function eliminarAnimal(id, arete) {
+  confirmar(
+    `¿Eliminar al animal <strong>${arete}</strong>? Esta acción no se puede deshacer y eliminará también sus pesajes y eventos sanitarios.`,
+    async () => {
+      const { error } = await db.from('animales').delete().eq('id', id);
+      if (error) { toast(error.message,'error'); return; }
+      toast('Animal eliminado','exito');
+      await cargarAnimales();
+    }
+  );
+}
+
+// ── PDF FICHA INDIVIDUAL ──────────────────────────────────────
+
+async function fichaPDF(id) {
+  const a = todosAnimales.find(x => x.id === id);
+  if (!a) return;
+
+  const [{ data: pesajes }, { data: vacunas }] = await Promise.all([
+    db.from('pesajes').select('fecha,peso_kg').eq('animal_id',id).order('fecha'),
+    db.from('eventos_sanitarios').select('tipo,producto,dosis,fecha,proximo_evento').eq('animal_id',id).order('fecha',{ascending:false}).limit(10),
+  ]);
+
+  const finca = usuario.finca;
+  const html = `
+    ${pdfHeaderHTML('FICHA DE ANIMAL','Registro individual de animal',finca)}
+    <div class="pdf-seccion-titulo">Datos del animal</div>
+    <div class="pdf-grid">
+      <div><div class="pdf-campo-label">Arete</div><div class="pdf-campo-valor">${a.numero_arete||'—'}</div></div>
+      <div><div class="pdf-campo-label">Nombre</div><div class="pdf-campo-valor">${a.nombre||'—'}</div></div>
+      <div><div class="pdf-campo-label">Sexo</div><div class="pdf-campo-valor">${a.sexo==='macho'?'♂ Macho':'♀ Hembra'}</div></div>
+      <div><div class="pdf-campo-label">Raza</div><div class="pdf-campo-valor">${a.raza||'—'}</div></div>
+      <div><div class="pdf-campo-label">Color</div><div class="pdf-campo-valor">${a.color||'—'}</div></div>
+      <div><div class="pdf-campo-label">F. Nacimiento</div><div class="pdf-campo-valor">${formatFecha(a.fecha_nacimiento)}</div></div>
+      <div><div class="pdf-campo-label">Origen</div><div class="pdf-campo-valor">${a.origen||'—'}</div></div>
+      <div><div class="pdf-campo-label">Potrero</div><div class="pdf-campo-valor">${a.potrero_nombre||'—'}</div></div>
+      <div><div class="pdf-campo-label">Estado</div><div class="pdf-campo-valor">${a.estado}</div></div>
+      <div><div class="pdf-campo-label">Peso entrada</div><div class="pdf-campo-valor">${formatPeso(a.peso_entrada_kg)}</div></div>
+      <div><div class="pdf-campo-label">Peso actual</div><div class="pdf-campo-valor">${formatPeso(a.peso_actual_kg)}</div></div>
+      ${a.estado==='vendido'?`<div><div class="pdf-campo-label">Peso venta</div><div class="pdf-campo-valor">${formatPeso(a.peso_venta_kg)}</div></div>`:''}
+    </div>
+
+    <div class="pdf-seccion-titulo">Historial de pesajes</div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="background:#f5efe0">
+        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#6b6355;border-bottom:1px solid #e8dcc8">Fecha</th>
+        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#6b6355;border-bottom:1px solid #e8dcc8">Peso (kg)</th>
+        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#6b6355;border-bottom:1px solid #e8dcc8">Ganancia</th>
+      </tr></thead>
+      <tbody>
+        ${(pesajes||[]).map((p,i,arr) => {
+          const prev   = i>0?arr[i-1].peso_kg:a.peso_entrada_kg;
+          const ganado = prev ? parseFloat(p.peso_kg)-parseFloat(prev) : null;
+          return `<tr style="border-bottom:1px solid #f0ede8">
+            <td style="padding:6px 10px">${formatFecha(p.fecha)}</td>
+            <td style="padding:6px 10px;font-weight:600">${formatPeso(p.peso_kg)}</td>
+            <td style="padding:6px 10px;color:${ganado>0?'#2e7d4f':'#c0392b'}">${ganado!==null?(ganado>0?'+':'')+formatPeso(ganado):'—'}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="3" style="padding:12px 10px;color:#b5afa4">Sin pesajes registrados</td></tr>'}
+      </tbody>
+    </table>
+
+    <div class="pdf-seccion-titulo">Eventos sanitarios</div>
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead><tr style="background:#f5efe0">
+        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#6b6355;border-bottom:1px solid #e8dcc8">Tipo</th>
+        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#6b6355;border-bottom:1px solid #e8dcc8">Producto</th>
+        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#6b6355;border-bottom:1px solid #e8dcc8">Fecha</th>
+        <th style="padding:7px 10px;text-align:left;font-size:11px;color:#6b6355;border-bottom:1px solid #e8dcc8">Próximo</th>
+      </tr></thead>
+      <tbody>
+        ${(vacunas||[]).map(v=>`<tr style="border-bottom:1px solid #f0ede8">
+          <td style="padding:6px 10px;text-transform:capitalize">${v.tipo}</td>
+          <td style="padding:6px 10px;font-weight:600">${v.producto||'—'}</td>
+          <td style="padding:6px 10px">${formatFecha(v.fecha)}</td>
+          <td style="padding:6px 10px">${formatFecha(v.proximo_evento)}</td>
+        </tr>`).join('') || '<tr><td colspan="4" style="padding:12px 10px;color:#b5afa4">Sin eventos registrados</td></tr>'}
+      </tbody>
+    </table>
+    <div class="pdf-footer"><span>Ganadería App</span><span>Documento generado el ${formatFecha(fechaHoy())}</span></div>`;
+
+  abrirModalPDF(`Ficha ${a.numero_arete}`, html);
+}
+
+// ── PDF INVENTARIO ────────────────────────────────────────────
+
+function exportarInventarioPDF() {
+  const finca = usuario.finca;
+  const filas = animalesFiltrados.map(a => `
+    <tr style="border-bottom:1px solid #f0ede8">
+      <td style="padding:6px 10px;font-weight:600">${a.numero_arete||'—'}</td>
+      <td style="padding:6px 10px">${a.nombre||'—'}</td>
+      <td style="padding:6px 10px">${a.sexo==='macho'?'♂':'♀'}</td>
+      <td style="padding:6px 10px">${a.raza||'—'}</td>
+      <td style="padding:6px 10px">${a.potrero_nombre||'—'}</td>
+      <td style="padding:6px 10px">${formatPeso(a.peso_entrada_kg)}</td>
+      <td style="padding:6px 10px;font-weight:600">${a.estado==='vendido'?formatPeso(a.peso_venta_kg):formatPeso(a.peso_actual_kg)}</td>
+      <td style="padding:6px 10px;text-transform:capitalize">${a.estado}</td>
+    </tr>`).join('');
+
+  const html = `
+    ${pdfHeaderHTML('INVENTARIO DE ANIMALES',`Total: ${animalesFiltrados.length} animales`,finca)}
+    <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:16px">
+      <thead><tr style="background:#f5efe0">
+        ${['Arete','Nombre','Sexo','Raza','Potrero','Peso Entrada','Peso Actual','Estado'].map(h=>`<th style="padding:8px 10px;text-align:left;font-size:10px;color:#6b6355;border-bottom:2px solid #4e2d0e;text-transform:uppercase">${h}</th>`).join('')}
+      </tr></thead>
+      <tbody>${filas}</tbody>
+    </table>
+    <div class="pdf-footer"><span>Ganadería App</span><span>Inventario al ${formatFecha(fechaHoy())}</span></div>`;
+
+  abrirModalPDF('Inventario de Animales', html);
+}
+
+init();
+</script>
+</body>
+</html>

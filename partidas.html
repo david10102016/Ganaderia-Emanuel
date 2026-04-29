@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🤝 Partidas — Ganadería App</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="css/app.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="main-content">
+    <header class="top-header">
+      <button class="btn-menu-movil" id="btn-menu-movil">
+        <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <span class="top-header-titulo" id="header-titulo">🤝 Partidas</span>
+      <div class="top-header-acciones">
+        <button class="btn-alerta" onclick="location.href='sanidad.html'">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <span class="alerta-dot oculto" id="alerta-dot"></span>
+        </button>
+      </div>
+    </header>
+    <main class="pagina" id="pagina">
+      <div style="text-align:center;padding:60px;color:var(--gris)">
+        <div class="loading-spinner" style="margin:0 auto 16px;width:36px;height:36px;border:3px solid var(--crema-dk);border-top-color:var(--tierra);border-radius:50%;animation:girar 0.8s linear infinite"></div>
+        Cargando 🤝 partidas...
+      </div>
+    </main>
+  </div>
+</div>
+<nav class="bottom-nav" id="bottom-nav"></nav>
+<div id="toast-container"></div>
+<div id="modal-overlay" class="modal-overlay oculto"></div>
+<script src="js/supabase.js"></script>
+<script src="js/app.js"></script>
+<script src="js/partidas.js"></script>
+</body>
+</html>

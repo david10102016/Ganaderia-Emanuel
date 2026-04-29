@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sin acceso — Ganadería App</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="css/app.css"/>
+</head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:var(--crema)">
+<div style="text-align:center;padding:40px">
+  <div style="font-size:64px;margin-bottom:16px">🔒</div>
+  <h1 style="font-family:'Playfair Display',serif;font-size:28px;color:var(--tierra-dk);margin-bottom:8px">Sin acceso</h1>
+  <p style="color:var(--gris);margin-bottom:24px">No tienes permisos para ver esta página.</p>
+  <button class="btn btn-primario" onclick="history.back()">← Volver</button>
+  <button class="btn btn-ghost" onclick="cerrarSesion()" style="margin-left:10px">Cerrar sesión</button>
+</div>
+<script src="js/supabase.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
